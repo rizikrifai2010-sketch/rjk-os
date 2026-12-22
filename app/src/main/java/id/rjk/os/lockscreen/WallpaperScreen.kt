@@ -2,13 +2,14 @@
 package id.rjk.os.lockscreen
 
 import android.app.WallpaperManager
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.LinearGradient
 import android.graphics.Shader
 import android.graphics.Rect
-import android.graphics.ImageDecoder
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
-import android.graphics.Color as AndroidColor
 
 private data class WallpaperPreset(
     val name: String,
@@ -37,47 +37,57 @@ private data class WallpaperPreset(
 )
 
 private val presets = listOf(
-    WallpaperPreset(
-        "Midnight",
-        listOf(0xFF263B59, 0xFF101522)
-    ),
-    WallpaperPreset(
-        "Ocean",
-        listOf(0xFF176B87, 0xFF071C35)
-    ),
-    WallpaperPreset(
-        "Graphite",
-        listOf(0xFF555B66, 0xFF111318)
-    )
+    WallpaperPreset("Midnight", listOf(0xFF263B59, 0xFF101522)),
+    WallpaperPreset("Ocean", listOf(0xFF176B87, 0xFF071C35)),
+    WallpaperPreset("Graphite", listOf(0xFF555B66, 0xFF111318))
 )
 
 private fun createWallpaper(colors: List<Long>): Bitmap {
     val bitmap = Bitmap.createBitmap(
-        1080,
-        1920,
-        Bitmap.Config.ARGB_8888
+        1080, 1920, Bitmap.Config.ARGB_8888
     )
 
     val canvas = Canvas(bitmap)
-
     val paint = Paint().apply {
         shader = LinearGradient(
-            0f,
-            0f,
-            1080f,
-            1920f,
+            0f, 0f, 1080f, 1920f,
             colors.map { it.toInt() }.toIntArray(),
             null,
             Shader.TileMode.CLAMP
         )
     }
 
-    canvas.drawRect(
-        Rect(0, 0, 1080, 1920),
-        paint
-    )
-
+    canvas.drawRect(Rect(0, 0, 1080, 1920), paint)
     return bitmap
+}
+
+private fun decodeImage(context: Context, uri: Uri): Bitmap? {
+    val resolver = context.contentResolver
+
+    val bounds = BitmapFactory.Options().apply {
+        inJustDecodeBounds = true
+    }
+
+    resolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, bounds)
+    } ?: return null
+
+    var sampleSize = 1
+    while (
+        bounds.outWidth / sampleSize > 1600 ||
+        bounds.outHeight / sampleSize > 2400
+    ) {
+        sampleSize *= 2
+    }
+
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+
+    return resolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    }
 }
 
 @Composable
@@ -113,19 +123,21 @@ fun WallpaperScreen() {
 
     val galleryPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
+    ) { uri ->
         if (uri != null) {
             try {
-                val source = ImageDecoder.createSource(
-                    context.contentResolver,
-                    uri
-                )
+                applying = true
+                val bitmap = decodeImage(context, uri)
 
-                val bitmap = ImageDecoder.decodeBitmap(source)
-
-                applyWallpaper(bitmap)
+                if (bitmap != null) {
+                    applyWallpaper(bitmap)
+                } else {
+                    message = "Gambar tidak dapat dibaca."
+                }
             } catch (e: Exception) {
                 message = "Gagal membaca gambar: ${e.message}"
+            } finally {
+                applying = false
             }
         }
     }
@@ -184,9 +196,7 @@ fun WallpaperScreen() {
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(enabled = !applying) {
-                            applyWallpaper(
-                                createWallpaper(preset.colors)
-                            )
+                            applyWallpaper(createWallpaper(preset.colors))
                         }
                 ) {
                     Box(
@@ -195,9 +205,7 @@ fun WallpaperScreen() {
                             .aspectRatio(0.58f)
                             .background(
                                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    preset.colors.map {
-                                        Color(it)
-                                    }
+                                    preset.colors.map { Color(it) }
                                 ),
                                 RoundedCornerShape(20.dp)
                             ),
@@ -217,9 +225,7 @@ fun WallpaperScreen() {
         Spacer(Modifier.height(20.dp))
 
         if (applying) {
-            CircularProgressIndicator(
-                color = Color.White
-            )
+            CircularProgressIndicator(color = Color.White)
         }
 
         Text(
