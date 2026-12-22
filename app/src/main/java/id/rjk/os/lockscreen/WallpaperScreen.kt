@@ -43,10 +43,7 @@ private val presets = listOf(
 )
 
 private fun createWallpaper(colors: List<Long>): Bitmap {
-    val bitmap = Bitmap.createBitmap(
-        1080, 1920, Bitmap.Config.ARGB_8888
-    )
-
+    val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint().apply {
         shader = LinearGradient(
@@ -56,7 +53,6 @@ private fun createWallpaper(colors: List<Long>): Bitmap {
             Shader.TileMode.CLAMP
         )
     }
-
     canvas.drawRect(Rect(0, 0, 1080, 1920), paint)
     return bitmap
 }
@@ -72,16 +68,16 @@ private fun decodeImage(context: Context, uri: Uri): Bitmap? {
         BitmapFactory.decodeStream(it, null, bounds)
     } ?: return null
 
-    var sampleSize = 1
+    var sample = 1
     while (
-        bounds.outWidth / sampleSize > 1600 ||
-        bounds.outHeight / sampleSize > 2400
+        bounds.outWidth / sample > 1600 ||
+        bounds.outHeight / sample > 2400
     ) {
-        sampleSize *= 2
+        sample *= 2
     }
 
     val options = BitmapFactory.Options().apply {
-        inSampleSize = sampleSize
+        inSampleSize = sample
         inPreferredConfig = Bitmap.Config.ARGB_8888
     }
 
@@ -95,7 +91,7 @@ fun WallpaperScreen() {
     val context = LocalContext.current
 
     var message by remember {
-        mutableStateOf("Pilih wallpaper untuk lock screen")
+        mutableStateOf("Belum ada wallpaper yang dipilih.")
     }
 
     var applying by remember {
@@ -104,40 +100,51 @@ fun WallpaperScreen() {
 
     fun applyWallpaper(bitmap: Bitmap) {
         try {
+            val manager = WallpaperManager.getInstance(context)
+
+            if (!manager.isWallpaperSupported) {
+                message = "Perangkat tidak mendukung wallpaper."
+                return
+            }
+
+            if (!manager.isSetWallpaperAllowed) {
+                message = "Android tidak mengizinkan perubahan wallpaper."
+                return
+            }
+
             applying = true
 
-            WallpaperManager.getInstance(context).setBitmap(
+            val wallpaperId = manager.setBitmap(
                 bitmap,
                 null,
                 true,
                 WallpaperManager.FLAG_LOCK
             )
 
-            message = "Wallpaper lock screen berhasil diterapkan."
+            message = "Perintah berhasil. ID wallpaper: $wallpaperId"
         } catch (e: Exception) {
-            message = "Gagal menerapkan wallpaper: ${e.message}"
+            message = "ERROR: ${e.javaClass.simpleName}: ${e.message}"
         } finally {
             applying = false
         }
     }
 
-    val galleryPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
     ) { uri ->
-        if (uri != null) {
+        if (uri == null) {
+            message = "Pemilihan foto dibatalkan."
+        } else {
             try {
-                applying = true
                 val bitmap = decodeImage(context, uri)
 
-                if (bitmap != null) {
-                    applyWallpaper(bitmap)
+                if (bitmap == null) {
+                    message = "Gagal membaca file gambar."
                 } else {
-                    message = "Gambar tidak dapat dibaca."
+                    applyWallpaper(bitmap)
                 }
             } catch (e: Exception) {
-                message = "Gagal membaca gambar: ${e.message}"
-            } finally {
-                applying = false
+                message = "ERROR: ${e.javaClass.simpleName}: ${e.message}"
             }
         }
     }
@@ -155,27 +162,31 @@ fun WallpaperScreen() {
             fontWeight = FontWeight.Bold
         )
 
-        Spacer(Modifier.height(8.dp))
-
         Text(
-            "Customize your lock screen",
+            "Lock screen customization",
             color = Color.LightGray,
             fontSize = 14.sp
         )
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         Button(
-            onClick = {
-                galleryPicker.launch("image/*")
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !applying
+            onClick = { picker.launch("image/*") },
+            enabled = !applying,
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text("Pilih dari Galeri")
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            message,
+            color = Color(0xFFB9D9FF),
+            fontSize = 13.sp
+        )
+
+        Spacer(Modifier.height(20.dp))
 
         Text(
             "RJK OS Collection",
@@ -184,54 +195,42 @@ fun WallpaperScreen() {
             fontWeight = FontWeight.SemiBold
         )
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
+            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(presets) { preset ->
-                Column(
+                Box(
                     modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(0.58f)
                         .clip(RoundedCornerShape(20.dp))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                preset.colors.map { Color(it) }
+                            )
+                        )
                         .clickable(enabled = !applying) {
                             applyWallpaper(createWallpaper(preset.colors))
-                        }
+                        },
+                    contentAlignment = Alignment.BottomStart
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.58f)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    preset.colors.map { Color(it) }
-                                ),
-                                RoundedCornerShape(20.dp)
-                            ),
-                        contentAlignment = Alignment.BottomStart
-                    ) {
-                        Text(
-                            preset.name,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
+                    Text(
+                        preset.name,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(14.dp)
+                    )
                 }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-
         if (applying) {
             CircularProgressIndicator(color = Color.White)
         }
-
-        Text(
-            message,
-            color = Color.LightGray,
-            fontSize = 13.sp
-        )
     }
 }
