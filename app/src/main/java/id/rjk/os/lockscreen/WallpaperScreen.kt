@@ -13,8 +13,15 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.graphics.ImageDecoder
+import java.io.File
+import java.io.FileOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -27,11 +34,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.delay
 
 private data class WallpaperPreset(
     val name: String,
@@ -114,6 +126,24 @@ private fun decodeImage(context: Context, uri: Uri): Bitmap {
     } ?: throw IllegalStateException("Format gambar tidak didukung")
 }
 
+private fun savePreviewWallpaper(context: Context, bitmap: Bitmap) {
+    val file = File(context.filesDir, "lockscreen_preview.jpg")
+
+    FileOutputStream(file).use {
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it)
+    }
+}
+
+private fun loadPreviewWallpaper(context: Context): Bitmap? {
+    val file = File(context.filesDir, "lockscreen_preview.jpg")
+
+    return if (file.exists()) {
+        BitmapFactory.decodeFile(file.absolutePath)
+    } else {
+        null
+    }
+}
+
 @Composable
 fun WallpaperScreen() {
     val context = LocalContext.current
@@ -124,6 +154,17 @@ fun WallpaperScreen() {
 
     var applying by remember {
         mutableStateOf(false)
+    }
+
+    var showPreview by remember {
+        mutableStateOf(false)
+    }
+
+    if (showPreview) {
+        LockScreenPreview(
+            onBack = { showPreview = false }
+        )
+        return
     }
 
     fun applyWallpaper(bitmap: Bitmap) {
@@ -142,14 +183,16 @@ fun WallpaperScreen() {
                 return
             }
 
-            val id = manager.setBitmap(
+            manager.setBitmap(
                 bitmap,
                 null,
                 true,
                 WallpaperManager.FLAG_LOCK
             )
 
-            message = "Berhasil diterapkan. Wallpaper ID: $id"
+            savePreviewWallpaper(context, bitmap)
+
+            message = "Wallpaper berhasil diterapkan."
         } catch (e: Exception) {
             message = "Gagal: ${e.javaClass.simpleName}: ${e.message}"
         } finally {
@@ -188,10 +231,8 @@ fun WallpaperScreen() {
             fontWeight = FontWeight.Bold
         )
 
-        Spacer(Modifier.height(8.dp))
-
         Text(
-            "Customize your lock screen",
+            "Lock Screen customization",
             color = Color.LightGray,
             fontSize = 14.sp
         )
@@ -204,6 +245,19 @@ fun WallpaperScreen() {
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Pilih dari Galeri")
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Button(
+            onClick = { showPreview = true },
+            enabled = !applying,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF344966)
+            )
+        ) {
+            Text("Preview Lock Screen")
         }
 
         Spacer(Modifier.height(12.dp))
@@ -238,7 +292,7 @@ fun WallpaperScreen() {
                         .aspectRatio(0.58f)
                         .clip(RoundedCornerShape(20.dp))
                         .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                            Brush.verticalGradient(
                                 preset.colors.map { Color(it) }
                             )
                         )
@@ -259,6 +313,158 @@ fun WallpaperScreen() {
 
         if (applying) {
             CircularProgressIndicator(color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun LockScreenPreview(onBack: () -> Unit) {
+    val context = LocalContext.current
+
+    val wallpaper = remember {
+        loadPreviewWallpaper(context)
+    }
+
+    var currentTime by remember {
+        mutableLongStateOf(System.currentTimeMillis())
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentTime = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+
+    val clock = remember(currentTime) {
+        SimpleDateFormat("HH:mm", Locale.getDefault())
+            .format(Date(currentTime))
+    }
+
+    val date = remember(currentTime) {
+        SimpleDateFormat(
+            "EEEE, d MMMM",
+            Locale("id", "ID")
+        ).format(Date(currentTime))
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF172238))
+    ) {
+        if (wallpaper != null) {
+            Image(
+                bitmap = wallpaper.asImageBitmap(),
+                contentDescription = "Lock Screen Wallpaper",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFF263B59),
+                                Color(0xFF101522)
+                            )
+                        )
+                    )
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0.12f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.45f)
+                        )
+                    )
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 35.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "RJK OS",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 3.sp
+            )
+
+            Spacer(Modifier.height(105.dp))
+
+            Text(
+                date,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Text(
+                clock,
+                color = Color.White,
+                fontSize = 88.sp,
+                fontWeight = FontWeight.Light,
+                letterSpacing = (-5).sp,
+                lineHeight = 96.sp
+            )
+
+            Spacer(Modifier.weight(1f))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color.White.copy(alpha = 0.17f))
+                    .padding(18.dp)
+            ) {
+                Text(
+                    "RJK OS",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Spacer(Modifier.height(30.dp))
+
+            Text(
+                "Pratinjau Lock Screen",
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 12.sp
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Button(
+                onClick = onBack,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White.copy(alpha = 0.2f)
+                )
+            ) {
+                Text("Kembali", color = Color.White)
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                "Keamanan layar kunci tetap dikelola Android.",
+                color = Color.White.copy(alpha = 0.75f),
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
