@@ -11,6 +11,8 @@ import android.graphics.LinearGradient
 import android.graphics.Shader
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
+import android.graphics.ImageDecoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -45,6 +47,7 @@ private val presets = listOf(
 private fun createWallpaper(colors: List<Long>): Bitmap {
     val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+
     val paint = Paint().apply {
         shader = LinearGradient(
             0f, 0f, 1080f, 1920f,
@@ -53,37 +56,62 @@ private fun createWallpaper(colors: List<Long>): Bitmap {
             Shader.TileMode.CLAMP
         )
     }
+
     canvas.drawRect(Rect(0, 0, 1080, 1920), paint)
     return bitmap
 }
 
-private fun decodeImage(context: Context, uri: Uri): Bitmap? {
-    val resolver = context.contentResolver
+private fun decodeImage(context: Context, uri: Uri): Bitmap {
+    if (Build.VERSION.SDK_INT >= 28) {
+        val source = ImageDecoder.createSource(
+            context.contentResolver,
+            uri
+        )
 
-    val bounds = BitmapFactory.Options().apply {
+        return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val width = info.size.width
+            val height = info.size.height
+
+            val scale = minOf(
+                1f,
+                1600f / width,
+                2400f / height
+            )
+
+            decoder.setTargetSize(
+                (width * scale).toInt().coerceAtLeast(1),
+                (height * scale).toInt().coerceAtLeast(1)
+            )
+
+            decoder.isMutableRequired = true
+        }
+    }
+
+    val options = BitmapFactory.Options().apply {
         inJustDecodeBounds = true
     }
 
-    resolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, bounds)
-    } ?: return null
+    context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    } ?: throw IllegalStateException("Tidak bisa membuka gambar")
 
     var sample = 1
+
     while (
-        bounds.outWidth / sample > 1600 ||
-        bounds.outHeight / sample > 2400
+        options.outWidth / sample > 1600 ||
+        options.outHeight / sample > 2400
     ) {
         sample *= 2
     }
 
-    val options = BitmapFactory.Options().apply {
+    val decodeOptions = BitmapFactory.Options().apply {
         inSampleSize = sample
         inPreferredConfig = Bitmap.Config.ARGB_8888
     }
 
-    return resolver.openInputStream(uri)?.use {
-        BitmapFactory.decodeStream(it, null, options)
-    }
+    return context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, decodeOptions)
+    } ?: throw IllegalStateException("Format gambar tidak didukung")
 }
 
 @Composable
@@ -91,7 +119,7 @@ fun WallpaperScreen() {
     val context = LocalContext.current
 
     var message by remember {
-        mutableStateOf("Belum ada wallpaper yang dipilih.")
+        mutableStateOf("Pilih wallpaper untuk lock screen")
     }
 
     var applying by remember {
@@ -100,6 +128,8 @@ fun WallpaperScreen() {
 
     fun applyWallpaper(bitmap: Bitmap) {
         try {
+            applying = true
+
             val manager = WallpaperManager.getInstance(context)
 
             if (!manager.isWallpaperSupported) {
@@ -108,22 +138,20 @@ fun WallpaperScreen() {
             }
 
             if (!manager.isSetWallpaperAllowed) {
-                message = "Android tidak mengizinkan perubahan wallpaper."
+                message = "Perubahan wallpaper tidak diizinkan."
                 return
             }
 
-            applying = true
-
-            val wallpaperId = manager.setBitmap(
+            val id = manager.setBitmap(
                 bitmap,
                 null,
                 true,
                 WallpaperManager.FLAG_LOCK
             )
 
-            message = "Perintah berhasil. ID wallpaper: $wallpaperId"
+            message = "Berhasil diterapkan. Wallpaper ID: $id"
         } catch (e: Exception) {
-            message = "ERROR: ${e.javaClass.simpleName}: ${e.message}"
+            message = "Gagal: ${e.javaClass.simpleName}: ${e.message}"
         } finally {
             applying = false
         }
@@ -133,18 +161,16 @@ fun WallpaperScreen() {
         ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri == null) {
-            message = "Pemilihan foto dibatalkan."
+            message = "Pemilihan dibatalkan."
         } else {
             try {
+                applying = true
                 val bitmap = decodeImage(context, uri)
-
-                if (bitmap == null) {
-                    message = "Gagal membaca file gambar."
-                } else {
-                    applyWallpaper(bitmap)
-                }
+                applyWallpaper(bitmap)
             } catch (e: Exception) {
-                message = "ERROR: ${e.javaClass.simpleName}: ${e.message}"
+                message = "Gagal membaca gambar: ${e.message}"
+            } finally {
+                applying = false
             }
         }
     }
@@ -162,13 +188,15 @@ fun WallpaperScreen() {
             fontWeight = FontWeight.Bold
         )
 
+        Spacer(Modifier.height(8.dp))
+
         Text(
-            "Lock screen customization",
+            "Customize your lock screen",
             color = Color.LightGray,
             fontSize = 14.sp
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
 
         Button(
             onClick = { picker.launch("image/*") },
