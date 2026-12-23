@@ -60,7 +60,10 @@ private val presets = listOf(
 )
 
 private fun createWallpaper(colors: List<Long>): Bitmap {
-    val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+    val bitmap = Bitmap.createBitmap(
+        1080, 1920, Bitmap.Config.ARGB_8888
+    )
+
     val canvas = Canvas(bitmap)
 
     val paint = Paint().apply {
@@ -199,7 +202,6 @@ fun WallpaperScreen(
             )
 
             savePreviewWallpaper(context, bitmap)
-
             message = "Wallpaper berhasil diterapkan."
         } catch (e: Exception) {
             message = "Gagal: ${e.javaClass.simpleName}: ${e.message}"
@@ -382,7 +384,7 @@ private fun LockScreenPreview(onBack: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF172238))
+            .background(Color.Black)
     ) {
         if (wallpaper != null) {
             Image(
@@ -412,9 +414,9 @@ private fun LockScreenPreview(onBack: () -> Unit) {
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.Black.copy(alpha = 0.12f),
+                            Color.Black.copy(alpha = 0.18f),
                             Color.Transparent,
-                            Color.Black.copy(alpha = 0.45f)
+                            Color.Black.copy(alpha = 0.48f)
                         )
                     )
                 )
@@ -423,40 +425,109 @@ private fun LockScreenPreview(onBack: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 35.dp),
+                .padding(horizontal = 12.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(Modifier.height(42.dp))
+
             Text(
-                "RJK OS",
-                color = Color.White.copy(alpha = 0.85f),
+                "R J K  O S",
+                color = Color.White.copy(alpha = 0.9f),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 3.sp
             )
 
-            Spacer(Modifier.height(105.dp))
+            Spacer(Modifier.height(100.dp))
 
             Text(
                 date,
                 color = Color.White,
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
 
-            Text(
-                clock,
-                color = Color.White,
-                fontSize = 88.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = (-5).sp,
-                lineHeight = 96.sp
-            )
+            Spacer(Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        clock.substring(0, 1),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 142.sp,
+                        fontWeight = FontWeight.Thin,
+                        letterSpacing = (-8).sp,
+                        lineHeight = 130.sp
+                    )
+
+                    Text(
+                        clock.substring(1, 2),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 142.sp,
+                        fontWeight = FontWeight.Thin,
+                        letterSpacing = (-8).sp,
+                        lineHeight = 130.sp
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.padding(horizontal = 1.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(Modifier.height(42.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .size(13.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.78f))
+                    )
+
+                    Spacer(Modifier.height(75.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .size(13.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.78f))
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        clock.substring(3, 4),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 142.sp,
+                        fontWeight = FontWeight.Thin,
+                        letterSpacing = (-8).sp,
+                        lineHeight = 130.sp
+                    )
+
+                    Text(
+                        clock.substring(4, 5),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 142.sp,
+                        fontWeight = FontWeight.Thin,
+                        letterSpacing = (-8).sp,
+                        lineHeight = 130.sp
+                    )
+                }
+            }
 
             Spacer(Modifier.weight(1f))
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 12.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color.White.copy(alpha = 0.17f))
                     .padding(18.dp)
@@ -496,6 +567,8 @@ private fun LockScreenPreview(onBack: () -> Unit) {
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center
             )
+
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
