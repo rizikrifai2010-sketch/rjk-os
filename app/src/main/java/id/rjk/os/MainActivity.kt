@@ -63,8 +63,10 @@ private fun launchApp(context: Context, app: LauncherApp) {
 @Composable
 fun RJKHomeScreen() {
     var selectedPage by remember { mutableStateOf("Home") }
+    var previewingLockScreen by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
+
     val apps = remember {
         loadInstalledApps(context)
     }
@@ -97,7 +99,11 @@ fun RJKHomeScreen() {
         when (selectedPage) {
             "Apps" -> AppDrawer()
 
-            "Settings" -> WallpaperScreen()
+            "Settings" -> WallpaperScreen(
+                onPreviewChanged = {
+                    previewingLockScreen = it
+                }
+            )
 
             else -> {
                 Box(
@@ -194,8 +200,7 @@ fun RJKHomeScreen() {
                                     horizontal = 12.dp,
                                     vertical = 16.dp
                                 ),
-                            horizontalArrangement =
-                                Arrangement.SpaceEvenly,
+                            horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             apps.take(4).forEach { app ->
@@ -207,8 +212,7 @@ fun RJKHomeScreen() {
                                             launchApp(context, app)
                                         }
                                         .padding(4.dp),
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Image(
                                         bitmap = app.icon,
@@ -234,41 +238,43 @@ fun RJKHomeScreen() {
             }
         }
 
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(16.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(Color(0xCC263143))
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            listOf("Home", "Apps", "Settings").forEach { page ->
-                val active = selectedPage == page
+        if (!previewingLockScreen) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Color(0xCC263143))
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                listOf("Home", "Apps", "Settings").forEach { page ->
+                    val active = selectedPage == page
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            if (active) Color(0x40FFFFFF)
-                            else Color.Transparent
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                if (active) Color(0x40FFFFFF)
+                                else Color.Transparent
+                            )
+                            .clickable {
+                                selectedPage = page
+                            }
+                            .padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            page,
+                            color = if (active) TextPrimary
+                            else TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = if (active) FontWeight.Bold
+                            else FontWeight.Normal
                         )
-                        .clickable {
-                            selectedPage = page
-                        }
-                        .padding(vertical = 13.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        page,
-                        color = if (active) TextPrimary
-                        else TextSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = if (active) FontWeight.Bold
-                        else FontWeight.Normal
-                    )
+                    }
                 }
             }
         }
