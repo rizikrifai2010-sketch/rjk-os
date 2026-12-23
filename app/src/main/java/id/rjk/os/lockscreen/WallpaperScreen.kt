@@ -1,6 +1,7 @@
 
 package id.rjk.os.lockscreen
 
+import android.app.Activity
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -13,6 +14,8 @@ import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.graphics.ImageDecoder
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -145,7 +148,9 @@ private fun loadPreviewWallpaper(context: Context): Bitmap? {
 }
 
 @Composable
-fun WallpaperScreen() {
+fun WallpaperScreen(
+    onPreviewChanged: (Boolean) -> Unit = {}
+) {
     val context = LocalContext.current
 
     var message by remember {
@@ -162,7 +167,10 @@ fun WallpaperScreen() {
 
     if (showPreview) {
         LockScreenPreview(
-            onBack = { showPreview = false }
+            onBack = {
+                showPreview = false
+                onPreviewChanged(false)
+            }
         )
         return
     }
@@ -250,7 +258,10 @@ fun WallpaperScreen() {
         Spacer(Modifier.height(10.dp))
 
         Button(
-            onClick = { showPreview = true },
+            onClick = {
+                showPreview = true
+                onPreviewChanged(true)
+            },
             enabled = !applying,
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
@@ -320,6 +331,26 @@ fun WallpaperScreen() {
 @Composable
 private fun LockScreenPreview(onBack: () -> Unit) {
     val context = LocalContext.current
+    val activity = context as? Activity
+
+    DisposableEffect(Unit) {
+        val controller = activity?.window?.insetsController
+
+        controller?.hide(
+            WindowInsets.Type.statusBars() or
+                WindowInsets.Type.navigationBars()
+        )
+
+        controller?.systemBarsBehavior =
+            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+
+        onDispose {
+            controller?.show(
+                WindowInsets.Type.statusBars() or
+                    WindowInsets.Type.navigationBars()
+            )
+        }
+    }
 
     val wallpaper = remember {
         loadPreviewWallpaper(context)
